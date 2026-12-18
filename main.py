@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
 import os
-from matplotlib import pyplot
 import matplotlib.pyplot as plt
 import shutil
 from datetime import datetime
@@ -12,7 +11,7 @@ from nrt_wind.Post_processing import prepare_pre_list
 from nrt_wind.Post_processing import boundary_finding
 from nrt_wind.Post_processing import boundary_w_bth
 from nrt_wind.DicFR_test import DicFR
-def run_pipeline(start_time, end_time):
+def run_pipeline(start_time, end_time, wind_df= None):
     imgPath='./nrt_wind/test/'
 
 
@@ -52,7 +51,47 @@ def run_pipeline(start_time, end_time):
     # changed to endtime
     tte=pd.to_datetime((datetime.strptime(str(et), "%Y-%m-%d %H:%M:%S")-datetime(1970, 1, 1, 0, 0)).total_seconds()+l*npoint*60.,unit='s')
 
-    wind_df= read_wind_mag( tts,tte)
+    # Load Wind data either from CDAWeb or from the uploaded file.
+    if wind_df is None:
+        wind_df = read_wind_mag(tts, tte)
+
+    else:
+        wind_df = wind_df.copy()
+    wind_df.index = pd.to_datetime(wind_df.index)
+    wind_df = wind_df.sort_index()
+
+    required_columns = {'Bx', 'By', 'Bz'}
+    missing_columns = required_columns - set(wind_df.columns)
+
+    if missing_columns:
+        raise ValueError(
+            f"Wind data is missing columns: {missing_columns}"
+        )
+
+    if wind_df.empty:
+        raise ValueError("Wind data is empty.")
+
+    if 'B' not in wind_df.columns:
+        wind_df['B'] = np.sqrt(
+            wind_df['Bx']**2 +
+            wind_df['By']**2 +
+            wind_df['Bz']**2
+        )
+
+    # Check whether the uploaded data covers the required interval.
+    required_start = pd.Timestamp(tts)
+    required_end = pd.Timestamp(tte)
+
+    if (
+        wind_df.index.min() > required_start + pd.Timedelta(minutes=1)
+        or wind_df.index.max() < required_end - pd.Timedelta(minutes=1)
+    ):
+        raise ValueError(
+            "Wind data does not cover the required interval. "
+            f"Required: {required_start} to {required_end}. "
+            f"Available: {wind_df.index.min()} to {wind_df.index.max()}."
+        )
+
     create_hodogram_realFR_t_minus_24hr(st,et,imgPath,wind_df)
 
 
@@ -86,7 +125,7 @@ def run_pipeline(start_time, end_time):
         for i in df.index:
             tstart=df[0][i]+' '+df[1][i]
             tend=df[2][i]+' '+df[3][i]
-            boundary_finding(imgPath,'nrt_result10_60_test.txt',tstart,tend,list1)
+            boundary_finding(imgPath,'nrt_result10_60_test.txt',tstart,tend,list1,wind_df)
         list1.close() 
 
     if os.path.getsize(imgPath+outfile1) == 0:
@@ -97,7 +136,7 @@ def run_pipeline(start_time, end_time):
         for i in df.index:
             tstart=df[0][i]+' '+df[1][i]
             tend=df[2][i]+' '+df[3][i]
-            boundary_w_bth(tstart,tend,list2)
+            boundary_w_bth(tstart,tend,list2,wind_df)
         list2.close()
 
     #####........................Applying DiFR model and create the Final list............................................

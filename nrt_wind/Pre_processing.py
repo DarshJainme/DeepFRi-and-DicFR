@@ -45,7 +45,7 @@ def combine(imgp):
         return img
     
 
-def create_hodogram_realFR_t_minus_24hr(st,et,imgPath,all_df):
+def create_hodogram_realFR_t_minus_24hr(st,et,imgPath,wind_df):
     t_s=datetime.strptime(str(st)[0:19], "%Y-%m-%d %H:%M:%S")
     t_ef=datetime.strptime(str(et)[0:19], "%Y-%m-%d %H:%M:%S")
     
@@ -57,9 +57,9 @@ def create_hodogram_realFR_t_minus_24hr(st,et,imgPath,all_df):
     cin=0
     while tts<=(t_ef-datetime(1970, 1, 1, 0, 0)).total_seconds()+l*npoint*60.:
         
-        df = all_df.loc[
-            (all_df.index >= t_sp) &
-            (all_df.index <= t_s)
+        df = wind_df.loc[
+            (wind_df.index >= t_sp) &
+            (wind_df.index <= t_s)
         ].copy()
         if len(df) > 0 and df['Bx'].isna().sum()/len(df.Bx)<=0.1 and df['By'].isna().sum()/len(df.By)<=0.1 and df['Bz'].isna().sum()/len(df.Bz)<=0.1:
             df=df.interpolate()

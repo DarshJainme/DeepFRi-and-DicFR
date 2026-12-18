@@ -1,17 +1,8 @@
 import numpy as np
 import pandas as pd
 import os
-from matplotlib import pyplot
 import matplotlib.pyplot as plt
-import pickle
-import glob
-import shutil
-from PIL import Image
-from datetime import datetime
-from pandas.errors import EmptyDataError
 from datetime import datetime, timedelta
-from pandas.errors import EmptyDataError
-from nrt_wind.wind import read_wind_mag
 
 def prepare_pre_list(imgPath,inputfile,outputfile):
     sig_th=0.0004                 ##decision threshold obtained from model evaluation
@@ -77,7 +68,7 @@ def prepare_pre_list(imgPath,inputfile,outputfile):
     file. close()
     return
 
-def boundary_finding(imgPath,inputfile,tstart,tend,outfile): 
+def boundary_finding(imgPath,inputfile,tstart,tend,outfile,wind_df): 
 
     npoint=int(np.round(24*60./5.))
     l=int(np.round(24*60./npoint)) ##5 min
@@ -125,7 +116,13 @@ def boundary_finding(imgPath,inputfile,tstart,tend,outfile):
         t_s=datetime.strptime(str(ti[0])[0:19], "%Y-%m-%d %H:%M:%S")
     
 
-        df= read_wind_mag( t_s,t_ei)
+        df = wind_df.loc[
+            (wind_df.index >= pd.Timestamp(t_s)) &
+            (wind_df.index <= pd.Timestamp(t_ei))
+        ].copy()
+
+        if df.empty:
+            return
         
 
         bxn=df.Bx.rolling(window=l,step=l).mean()
@@ -173,18 +170,26 @@ def boundary_finding(imgPath,inputfile,tstart,tend,outfile):
             outfile.writelines(str(start_boundary)+' '+str(end_boundary)+'\n')
             return    start_boundary,end_boundary
 
-def boundary_w_bth(start_boundary,end_boundary,outfile):
+def boundary_w_bth(start_boundary,end_boundary,outfile,wind_df):
             # df = pd.read_csv(imgPath+inputfile, sep=" ", header=None)
             # for i in df.index:
             #     start_boundary=df[0][i]+' '+df[1][i]
             #     end_boundary=df[2][i]+' '+df[3][i]
-    df_mini=read_wind_mag(datetime.strptime(str(start_boundary), "%Y-%m-%d %H:%M:%S"),datetime.strptime(str(end_boundary), "%Y-%m-%d %H:%M:%S"))
-    if df_mini.empty!=True:
-        df_mini=df_mini.dropna()
-        bxnmini=df_mini.Bx
-        bynmini=df_mini.By
-        bznmini=df_mini.Bz
-        btotmini=np.sqrt(bxnmini*bxnmini+bynmini*bynmini+bznmini*bznmini)
+    start_time = datetime.strptime(str(start_boundary), "%Y-%m-%d %H:%M:%S")
+    end_time = datetime.strptime(str(end_boundary), "%Y-%m-%d %H:%M:%S")
+
+    df_mini = wind_df.loc[
+        (wind_df.index >= start_time) &
+        (wind_df.index <= end_time)
+    ].copy()
+
+    df_mini=df_mini.dropna()
+    if df_mini.empty:
+        return
+    bxnmini=df_mini.Bx
+    bynmini=df_mini.By
+    bznmini=df_mini.Bz
+    btotmini=np.sqrt(bxnmini*bxnmini+bynmini*bynmini+bznmini*bznmini)
 
     if np.mean(btotmini)>=5.97:#b_th = 5.97 nT:
         print(start_boundary,end_boundary)
