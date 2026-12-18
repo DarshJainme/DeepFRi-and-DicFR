@@ -111,5 +111,15 @@ def read_wind_mag_file(uploaded_file):
     )
 
     df.set_index('date_time', inplace=True)
+    df = df.sort_index()
 
-    return df.sort_index()
+    full_index = pd.date_range(
+        start=df.index.min(),
+        end=df.index.max(),
+        freq='1min'
+    )
+
+    df = df.reindex(full_index)
+    df.index.name = 'date_time'
+
+    return df
