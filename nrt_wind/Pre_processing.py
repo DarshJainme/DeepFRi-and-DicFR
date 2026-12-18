@@ -15,13 +15,13 @@ def createPlot(fig, ax, x, y, z, index, outFile):
 
     if (index == 0):
         ax.plot(x, y, 'k') # 'k' is color abbreviation for black
-        ax.scatter(x[0], y[0], s=20, c='black')
+        ax.scatter(x.iloc[0], y.iloc[0], s=20, c='black')
     elif (index == 1):
         ax.plot(x, z, 'k') # 'k' is color abbreviation for black
-        ax.scatter(x[0], z[0], s=20, c='black')
+        ax.scatter(x.iloc[0], z.iloc[0], s=20, c='black')
     else:
         ax.plot(z, y, 'k') # 'k' is color abbreviation for black
-        ax.scatter(z[0], y[0], s=20, c='black')
+        ax.scatter(z.iloc[0], y.iloc[0], s=20, c='black')
     
     fig.savefig(outFile)
     ax.cla()

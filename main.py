@@ -4,7 +4,7 @@ import os
 import matplotlib.pyplot as plt
 import shutil
 from datetime import datetime
-from nrt_wind.wind import read_wind_mag
+from nrt_wind.wind import read_wind_mag,read_wind_mag_GSM
 from nrt_wind.Pre_processing import create_hodogram_realFR_t_minus_24hr
 from nrt_wind.DeepFRi_test import cnn_model_fit_10_60
 from nrt_wind.Post_processing import prepare_pre_list
@@ -143,7 +143,8 @@ def run_pipeline(start_time, end_time, wind_df= None):
     finallist='Final_list.txt'
     # This prevents results from an earlier run from appearing in the current run.
     open(imgPath + finallist, 'w').close()
-    DicFR(imgPath,outfile2,finallist)
+    gsm_df = read_wind_mag_GSM(tts, tte)
+    DicFR(imgPath,outfile2,finallist,gsm_df)
 
 
     bxn=wind_df.Bx.rolling(window=l,step=l).mean()

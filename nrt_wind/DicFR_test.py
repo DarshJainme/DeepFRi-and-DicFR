@@ -1,49 +1,52 @@
 import pickle
 import numpy as np
 import matplotlib.pyplot as plt 
-from nrt_wind.wind import read_wind_mag
-from nrt_wind.wind import read_wind_mag_GSM
 from datetime import datetime
-import scipy
 import pickle
 import pandas as pd
-import glob
 from PIL import Image
 import os
 import shutil
-from nrt_wind.wind import read_wind_mag
 
 ###########################################################################################################
 def createPlot(fig, ax, x, y, z, index, outFile):
 
     if (index == 0):
         ax.plot(x, y, 'k') # 'k' is color abbreviation for black
-        ax.scatter(x[0], y[0], s=20, c='black')
+        ax.scatter(x.iloc[0], y.iloc[0], s=20, c='black')
     elif (index == 1):
         ax.plot(x, z, 'k') # 'k' is color abbreviation for black
-        ax.scatter(x[0], z[0], s=20, c='black')
+        ax.scatter(x.iloc[0], z.iloc[0], s=20, c='black')
     else:
         ax.plot(z, y, 'k') # 'k' is color abbreviation for black
-        ax.scatter(z[0], y[0], s=20, c='black')
+        ax.scatter(z.iloc[0], y.iloc[0], s=20, c='black')
     
     fig.savefig(outFile)
     ax.cla()
     ax.set_ylim(-1.25,1.25)
     ax.set_xlim(-1.25,1.25)
     ax.set_axis_off()
+    plt.close(fig)
 
 
 
 
 ##########################################################################################################
 
-def create_hodogram(st,et,c,file):
+def create_hodogram(st,et,c,file,gsm_df):
   
     l=5
-    st=datetime.strptime(str(st)[0:19], "%Y-%m-%d %H:%M:%S")
-    et=datetime.strptime(str(et)[0:19], "%Y-%m-%d %H:%M:%S")
-    df= read_wind_mag_GSM(st,et)
-    if df.empty!=True:
+    start_time = pd.to_datetime(st)
+    end_time = pd.to_datetime(et)
+
+    df = gsm_df.loc[
+        (gsm_df.index >= start_time) &
+        (gsm_df.index <= end_time)
+    ].copy()
+
+    if df.empty:
+        return False
+    else:
         if df['Bx'].isna().sum()/len(df.Bx)<=0.1 and df['By'].isna().sum()/len(df.By)<=0.1 and df['Bz'].isna().sum()/len(df.Bz)<=0.1:
           
             df=df.interpolate()
@@ -74,9 +77,10 @@ def create_hodogram(st,et,c,file):
             # createPlot(fig,ax,bx,by,bz,0, imgPath + 'bx_by/' +outname)
             # createPlot(fig,ax,bx,by,bz,1, imgPath + 'bx_bz/' +outname)
             createPlot(fig,ax,bx,by,bz,2, imgPath + 'bz_by/' +outname)   
-    return
+            return True
+    return False
 
-def DicFR(imgPath,list2,finallist):
+def DicFR(imgPath,list2,finallist,gsm_df):
     l=5
     load_model = pickle.load(open('./nrt_wind/dicfr_gsm.pkl', 'rb')) 
     # load_model  
@@ -107,19 +111,25 @@ def DicFR(imgPath,list2,finallist):
         for oq in df_extreme_m.index:
             begin=df_extreme_m[0][oq]+' '+df_extreme_m[1][oq]
             end=df_extreme_m[2][oq]+' '+df_extreme_m[3][oq]
-            create_hodogram(begin,end,oq,dstPath) # create hodogram and we will use bz_by
+            if not create_hodogram(begin,end,oq,dstPath,gsm_df):
+                continue
             files =dstPath+'bz_by/dstfr_wind'+str(oq)+'.jpg'
             img=Image.open(files).convert('L')
             bl_count = np.sum(np.array(img) == 0)
-            
+            if bl_count == 0:
+                continue
             c_bp = 0
             for y in range(0,int(np.round(img.height))):
                 for x in range(0,int(np.round(img.width/2))):
                     pixel = img.getpixel((x, y))
                     if pixel ==0:
                         c_bp += 1
-            
-            df_mini=read_wind_mag_GSM(datetime.strptime(begin, "%Y-%m-%d %H:%M:%S"),datetime.strptime(end, "%Y-%m-%d %H:%M:%S"))
+            start_time = datetime.strptime(begin, "%Y-%m-%d %H:%M:%S")
+            end_time = datetime.strptime(end, "%Y-%m-%d %H:%M:%S")
+            df_mini= gsm_df.loc[
+                (gsm_df.index >= start_time) &
+                (gsm_df.index <= end_time)
+            ].copy()
             
             if df_mini.empty!=True:
                 
