@@ -64,7 +64,15 @@ def prepare_pre_list(imgPath,inputfile,outputfile):
                     c_fin=c_fin+1
                 i=i+1  
         if len(df_extreme)>=1:
-            file.writelines(str(df_extreme[0][0])+' '+str(df_extreme[1][0])+' '+str(df_extreme[2][0])+' '+str(df_extreme[3][0])+'\n')
+            last_idx = len(df_extreme)-1
+            first_idx = last_idx-c_fin
+
+            file.writelines(
+                str(df_extreme[0][first_idx])+' '+
+                str(df_extreme[1][first_idx])+' '+
+                str(df_extreme[2][last_idx])+' '+
+                str(df_extreme[3][last_idx])+'\n'
+            )
     file. close()
     return
 
