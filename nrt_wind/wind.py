@@ -41,12 +41,15 @@ def read_wind_mag_file(uploaded_file):
     expected_header = [
         'EPOCH',
         'B',
+        'BX_(GSM)',
+        'BY_(GSM)',
+        'BZ_(GSM)',
         'BX_(GSE)',
         'BY_(GSE)',
         'BZ_(GSE)'
     ]
 
-    has_gse_header = False
+    has_required_header = False
 
     for line in content.splitlines():
 
@@ -55,23 +58,24 @@ def read_wind_mag_file(uploaded_file):
         for i in range(len(fields) - len(expected_header) + 1):
 
             if fields[i:i + len(expected_header)] == expected_header:
-                has_gse_header = True
+                has_required_header = True
                 break
 
-        if has_gse_header:
+        if has_required_header:
             break
 
-    if not has_gse_header:
+    if not has_required_header:
         raise ValueError(
-            "The uploaded file must contain CDAWeb GSE magnetic-field data."
+            "The uploaded file must contain CDAWeb GSE and GSM magnetic-field data."
         )
 
-    records = []
+    gse_records = []
+    gsm_records = []
 
     for line in content.splitlines():
         fields = line.split()
 
-        if len(fields) != 6:
+        if len(fields) != 9:
             continue
 
         timestamp = pd.to_datetime(
@@ -84,42 +88,57 @@ def read_wind_mag_file(uploaded_file):
             continue
 
         try:
-            _, bx, by, bz = map(float, fields[2:])
+            _, gsm_bx, gsm_by, gsm_bz, gse_bx, gse_by, gse_bz = map(float, fields[2:])
         except ValueError:
             continue
 
-        records.append((timestamp, bx, by, bz))
+        gse_records.append((timestamp, gse_bx, gse_by, gse_bz))
+        gsm_records.append((timestamp, gsm_bx, gsm_by, gsm_bz))
 
-    if not records:
+    if not gse_records:
         raise ValueError(
-            "No valid 1-minute GSE magnetic-field records found."
+            "No valid 1-minute GSE and GSM magnetic-field records found."
         )
 
-    df = pd.DataFrame(
-        records,
+    wind_df = pd.DataFrame(
+        gse_records,
+        columns=['date_time', 'Bx', 'By', 'Bz']
+    )
+
+    gsm_df = pd.DataFrame(
+        gsm_records,
         columns=['date_time', 'Bx', 'By', 'Bz']
     )
 
     for col in ['Bx', 'By', 'Bz']:
-        df[col] = df[col].where(
-            (df[col] > -1.0e+29) & (df[col] < 1.0e+29),
+        wind_df[col] = wind_df[col].where(
+            (wind_df[col] > -1.0e+29) & (wind_df[col] < 1.0e+29),
+            np.nan
+        )
+        gsm_df[col] = gsm_df[col].where(
+            (gsm_df[col] > -1.0e+29) & (gsm_df[col] < 1.0e+29),
             np.nan
         )
 
-    df['B'] = np.sqrt(
-        df['Bx']**2 + df['By']**2 + df['Bz']**2
+    wind_df['B'] = np.sqrt(
+        wind_df['Bx']**2 + wind_df['By']**2 + wind_df['Bz']**2
     )
 
-    df.set_index('date_time', inplace=True)
-    df = df.sort_index()
+    wind_df.set_index('date_time', inplace=True)
+    wind_df = wind_df.sort_index()
 
+    gsm_df.set_index('date_time', inplace=True)
+    gsm_df = gsm_df.sort_index()
     full_index = pd.date_range(
-        start=df.index.min(),
-        end=df.index.max(),
+        start=wind_df.index.min(),
+        end=wind_df.index.max(),
         freq='1min'
     )
 
-    df = df.reindex(full_index)
-    df.index.name = 'date_time'
+    wind_df = wind_df.reindex(full_index)
+    gsm_df = gsm_df.reindex(full_index)
 
-    return df
+    wind_df.index.name = 'date_time'
+    gsm_df.index.name = 'date_time'
+
+    return wind_df,gsm_df

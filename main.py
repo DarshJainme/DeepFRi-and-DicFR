@@ -11,7 +11,7 @@ from nrt_wind.Post_processing import prepare_pre_list
 from nrt_wind.Post_processing import boundary_finding
 from nrt_wind.Post_processing import boundary_w_bth
 from nrt_wind.DicFR_test import DicFR
-def run_pipeline(start_time, end_time, wind_df= None):
+def run_pipeline(start_time, end_time, wind_df= None,gsm_df=None):
     imgPath='./nrt_wind/test/'
 
 
@@ -51,15 +51,26 @@ def run_pipeline(start_time, end_time, wind_df= None):
     # changed to endtime
     tte=pd.to_datetime((datetime.strptime(str(et), "%Y-%m-%d %H:%M:%S")-datetime(1970, 1, 1, 0, 0)).total_seconds()+l*npoint*60.,unit='s')
 
-    # Load Wind data either from CDAWeb or from the uploaded file.
+    # Load Wind and GSM data either from CDAWeb or from the uploaded file.
     if wind_df is None:
         wind_df = read_wind_mag(tts, tte)
 
     else:
         wind_df = wind_df.copy()
+
+    if gsm_df is None:
+        gsm_df = read_wind_mag_GSM(tts, tte)
+    else:
+        gsm_df = gsm_df.copy()
+
+    # Convert indices to datetime and sort both DataFrames.
     wind_df.index = pd.to_datetime(wind_df.index)
     wind_df = wind_df.sort_index()
 
+    gsm_df.index = pd.to_datetime(gsm_df.index)
+    gsm_df = gsm_df.sort_index()
+
+    # Validate required columns.
     required_columns = {'Bx', 'By', 'Bz'}
     missing_columns = required_columns - set(wind_df.columns)
 
@@ -68,8 +79,17 @@ def run_pipeline(start_time, end_time, wind_df= None):
             f"Wind data is missing columns: {missing_columns}"
         )
 
+    missing_columns = required_columns - set(gsm_df.columns)
+    if missing_columns:
+        raise ValueError(
+            f"GSM data is missing columns: {missing_columns}"
+        )
+    # Check whether the DataFrames are empty.
     if wind_df.empty:
         raise ValueError("Wind data is empty.")
+
+    if gsm_df.empty:
+        raise ValueError("GSM data is empty.")
 
     if 'B' not in wind_df.columns:
         wind_df['B'] = np.sqrt(
@@ -78,7 +98,7 @@ def run_pipeline(start_time, end_time, wind_df= None):
             wind_df['Bz']**2
         )
 
-    # Check whether the uploaded data covers the required interval.
+    # Check whether the data covers the required interval.
     required_start = pd.Timestamp(tts)
     required_end = pd.Timestamp(tte)
 
@@ -92,6 +112,15 @@ def run_pipeline(start_time, end_time, wind_df= None):
             f"Available: {wind_df.index.min()} to {wind_df.index.max()}."
         )
 
+    if (
+        gsm_df.index.min() > required_start + pd.Timedelta(minutes=1)
+        or gsm_df.index.max() < required_end - pd.Timedelta(minutes=1)
+    ):
+        raise ValueError(
+            "GSM data does not cover the required interval. "
+            f"Required: {required_start} to {required_end}. "
+            f"Available: {gsm_df.index.min()} to {gsm_df.index.max()}."
+        )
     create_hodogram_realFR_t_minus_24hr(st,et,imgPath,wind_df)
 
 
@@ -143,7 +172,6 @@ def run_pipeline(start_time, end_time, wind_df= None):
     finallist='Final_list.txt'
     # This prevents results from an earlier run from appearing in the current run.
     open(imgPath + finallist, 'w').close()
-    gsm_df = read_wind_mag_GSM(tts, tte)
     DicFR(imgPath,outfile2,finallist,gsm_df)
 
 

@@ -32,6 +32,7 @@ data_source = st.radio(
 
 uploaded_file = None
 uploaded_wind_df = None
+uploaded_gsm_df = None
 
 start_time = None
 end_time = None
@@ -42,13 +43,16 @@ if data_source == "Upload existing CDAWeb TXT file":
         "Upload Wind MFI data",
         type=["txt"],
         max_upload_size=10,
-        help="Upload a CDAWeb WI_H0_MFI ASCII listing containing 1-minute GSE magnetic-field data. Maximum file size: 10 MB."
+        help="Upload a CDAWeb WI_H0_MFI ASCII listing containing 1-minute magnetic-field magnitude and both GSE and GSM magnetic-field vectors. Maximum file size: 10 MB."
     )
     
     if uploaded_file is not None:
 
         try:
-            uploaded_wind_df = read_wind_mag_file(uploaded_file)
+            uploaded_wind_df,uploaded_gsm_df = read_wind_mag_file(uploaded_file)
+
+            if uploaded_wind_df.empty or uploaded_gsm_df.empty:
+                raise ValueError("The uploaded file must contain both GSE and GSM magnetic-field data.")
             file_start = uploaded_wind_df.index.min()
             file_end = uploaded_wind_df.index.max()
 
@@ -123,7 +127,9 @@ if submitted:
         st.error("Please upload a CDAWeb TXT file.")
 
     elif data_source == "Upload existing CDAWeb TXT file" and (
-        uploaded_wind_df is None or not upload_range_valid
+        uploaded_wind_df is None or
+        uploaded_gsm_df is None or
+        not upload_range_valid
     ):
 
         st.error("The uploaded file does not provide a valid detection interval.")
@@ -155,7 +161,8 @@ if submitted:
                     fig, fr_table = run_pipeline(
                         start_time,
                         end_time,
-                        wind_df=uploaded_wind_df
+                        wind_df=uploaded_wind_df,
+                        gsm_df=uploaded_gsm_df
                     )
 
             st.success("Detection completed!")

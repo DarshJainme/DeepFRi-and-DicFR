@@ -84,6 +84,8 @@ def create_hodogram_realFR_t_minus_24hr(st,et,imgPath,wind_df):
             createPlot(fig,ax,bx,by,bz,1, imgPath + 'bx_bz/' +outname)
             createPlot(fig,ax,bx,by,bz,2, imgPath + 'bz_by/' +outname)
 
+            plt.close(fig)
+
             count+=1
            
             bxyPath = imgPath+'bx_by/'
